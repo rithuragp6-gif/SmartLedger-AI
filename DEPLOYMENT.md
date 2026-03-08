@@ -1,82 +1,57 @@
-# SmartLedger AI - Production Deployment Guide
+# SmartLedger AI - Cloud Deployment Guide
 
-This document outlines how to deploy the SmartLedger AI full-stack application for production using modern Cloud/SaaS providers.
-
-## Architecture Overview
-
-- **Frontend**: Next.js 14+ (Deployed to [Vercel](https://vercel.com/))
-- **Backend**: Python FastAPI (Deployed to [Render](https://render.com/) or [Railway](https://railway.app/))
-- **Database**: PostgreSQL (Deployed to [Supabase](https://supabase.com/) or [Neon](https://neon.tech/))
+This guide details the exact steps to deploy the SmartLedger AI environment online using Vercel, Railway, and Supabase.
 
 ---
 
-## 1. Database Setup (Supabase / Neon)
+## 1. Database Setup (Supabase)
 
-1. Create a new account/project on your preferred provider.
-2. Provision a new PostgreSQL database.
-3. Retrieve your **Connection String** (URI format).
-   * It will look something like: `postgresql://user:password@hostname/dbname`
-   * **Important for asyncpg**: If your provider gives you a `postgresql://` URL, you may need to amend it to `postgresql+asyncpg://` for the FastAPI backend backend to connect correctly.
+Supabase will host your production PostgreSQL database securely.
+
+1. Go to [Supabase](https://supabase.com/).
+2. Click **New Project**, choose an organization, and create a strong database password. Keep this password safe.
+3. Once provisioned, navigate to **Project Settings** (gear icon) -> **Database**.
+4. Scroll to **Connection parameters** and copy the **URI**.
+5. *Important*: For SQLAlchemy/asyncpg to work, change the beginning of the URI from `postgresql://` to `postgresql+asyncpg://`.
 
 ---
 
-## 2. Backend Deployment (Render / Railway)
+## 2. Backend Deployment (Railway)
 
-We recommend using Docker-based deployment for the backend.
+Railway will automatically build and host the FastAPI Python backend securely using our provided Dockerfile and `railway.json` configuration.
 
-### Using Render
-1. Create a new "Web Service".
-2. Link your GitHub repository.
-3. Set the **Root Directory** to `backend`.
-4. Render will automatically detect the Dockerfile (if present) or you can use their native Python environment.
-   * **Build Command**: `pip install -r requirements.txt`
-   * **Start Command**: `uvicorn main:app --host 0.0.0.0 --port 8000`
-5. **Environment Variables**:
-   * `DATABASE_URL`: Add the connection string you got from Step 1.
-   * `OPENAI_API_KEY`: Your valid OpenAI API Key.
-   * `FRONTEND_URL`: (Set this *after* deploying the frontend, e.g., `https://smartledger-ai.vercel.app`) - or use `*` temporarily.
-
-### Using Railway
-1. Click "New Project" -> "Deploy from GitHub repo".
-2. Select the repository. Railway will scan and build the backend.
-3. Go to the service variables and add `DATABASE_URL`, `OPENAI_API_KEY`, and `FRONTEND_URL`.
-4. Ensure the start command is `uvicorn main:app --host 0.0.0.0 --port $PORT`.
+1. Go to [Railway](https://railway.app/).
+2. Click **New Project** -> **Deploy from GitHub repo**.
+3. Select your SmartLedger AI repository.
+4. **Important**: Since this is a monorepo, immediately go to the new service settings in Railway and set the **Root Directory** to `/backend`.
+5. Railway will detect the `Dockerfile` and begin building.
+6. Go to **Variables** on the Railway dashboard for the service and add:
+   - `DATABASE_URL`: Add the modified connection string you got from Supabase (Step 1).
+   - `OPENAI_API_KEY`: Your valid OpenAI API Key.
+   - `FRONTEND_URL`: temporarily put `*` (we'll come back and change this after deploying Vercel).
+7. Once deployed, Railway will generate a public domain (e.g., `https://smartledger-backend.up.railway.app`). **Copy this URL**.
 
 ---
 
 ## 3. Frontend Deployment (Vercel)
 
-Vercel is the easiest place to host a Next.js application.
+Vercel natively supports Next.js with zero configuration.
 
-1. Go to [Vercel](https://vercel.com/) and click "Add New Project".
-2. Import your GitHub repository.
-3. Set the **Root Directory** to `frontend`.
-4. **Environment Variables**:
-   * Add `NEXT_PUBLIC_API_URL` and set it to the URL of your deployed backend from Step 2 (e.g., `https://my-backend-service.onrender.com`).
-5. Click **Deploy**.
-
----
-
-## 4. Final Verification
-
-1. Ensure the `FRONTEND_URL` environment variable is correctly set on your Backend to allow CORS from your Vercel domain.
-2. Go to your frontend URL.
-3. Perform a test:
-   - Create a Ledger.
-   - Run an AI transaction entry to confirm OpenAI connectivity.
-   - Verify the Dashboard charts load correctly.
+1. Go to [Vercel](https://vercel.com/) and click **Add New Project**.
+2. Import your SmartLedger GitHub repository.
+3. In the configuration stage, set the **Root Directory** to `frontend`.
+4. In the **Environment Variables** section, add:
+   - Name: `NEXT_PUBLIC_API_URL`
+   - Value: The public domain you copied from Railway (e.g., `https://smartledger-backend.up.railway.app`).
+5. Click **Deploy**. Vercel will complete the build and assign you a live frontend domain.
 
 ---
 
-## Local Docker Deployment (Alternative)
+## 4. Final Security Check (CORS)
 
-If you prefer to host it entirely yourself on a VPS using Docker:
+Now that Vercel is live, we need to lock down the backend to prevent unauthorized requests.
 
-1. Clone the repository on your server.
-2. Copy `.env.example` to `.env` in both `frontend/` and `backend/`.
-3. Update variables inside those `.env` files.
-4. Run:
-   ```bash
-   docker-compose up -d --build
-   ```
-5. The application will be running on `http://your-server-ip:3000`.
+1. Find the live domain Vercel assigned to you (e.g., `https://smartledger-123.vercel.app`).
+2. Go back to your Railway **Variables** dashboard.
+3. Change the `FRONTEND_URL` from `*` to your new Vercel domain.
+4. Railway will automatically redeploy the backend with proper CORS security enabled!
